@@ -193,8 +193,9 @@ wildcard** (SAN `*.zarrinac.com` + `zarrinac.com`) — **NOT** Let's Encrypt, so
 manual**, and each issue lasts only about six months. The certificate on this site was
 installed on 2026-12-12 and **expires 2027-05-31**.
 
-**The wildcard is also used by other company hosts that this repo does not manage.** Renewing
-it here is not enough; find them all with the scan in step 6.
+**The wildcard is also used by other company hosts that this repo does not manage.** Another
+department renews those; the steps below cover this website only. A reminder (a Claude
+scheduled task) is set for 2027-05-17.
 
 **Renewal**
 
@@ -242,8 +243,8 @@ it here is not enough; find them all with the scan in step 6.
      --resolve zarrinac.com:443:127.0.0.1 https://zarrinac.com/fa      # 200 verify=0
    ```
 
-6. **Find every other host still serving the old certificate** (run from a server on the LAN;
-   set the subnet and the old serial):
+6. **Optional: list the other hosts still serving the old certificate**, to tell their owners
+   (run from a server on the LAN; set the subnet and the old serial):
 
    ```bash
    for p in 443 8443 465 993; do
