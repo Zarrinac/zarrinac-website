@@ -173,7 +173,8 @@ echo | openssl s_client -connect znci.ir:443 -servername znci.ir 2>/dev/null | o
 ```
 
 Renewal is manual (no ACME on this host): reissue at Certum, rebuild `fullchain.crt` the
-same way, replace both files, `systemctl reload apache2`. Set a reminder for **2027-03**.
+same way, replace both files, `systemctl reload apache2`. A reminder (a Claude scheduled
+task) is set for **2027-03-13**.
 
 ## Rebuilding after a code change
 
