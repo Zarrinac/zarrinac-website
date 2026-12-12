@@ -190,8 +190,8 @@ live **outside git** under `/etc/ssl/zarrinac/`:
 `Certum DV TLS G2 R39 CA` → `Certum Trusted Root CA` **cross-signed by
 `Certum Trusted Network CA`**. The self-signed root is omitted. The cert is a **Certum
 wildcard** (SAN `*.zarrinac.com` + `zarrinac.com`) — **NOT** Let's Encrypt, so **renewal is
-manual**, and each issue lasts only about six months. The certificate installed on 2026-06-17
-expires 2026-12-16; its reissue runs to 2027-05-31.
+manual**, and each issue lasts only about six months. The certificate on this site was
+installed on 2026-12-12 and **expires 2027-05-31**.
 
 **The wildcard is also used by other company hosts that this repo does not manage.** Renewing
 it here is not enough; find them all with the scan in step 6.
