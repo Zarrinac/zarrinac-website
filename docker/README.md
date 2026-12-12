@@ -110,7 +110,7 @@ headers), so serve the domain over HTTPS before pointing DNS at it.
 
 Certificate: **Certum DV**, `CN=znci.ir` with SAN `znci.ir, www.znci.ir`, issued
 2026-09-09, **expires 2027-03-27** (~6.5 months — DV, so it needs renewing roughly twice a
-year, unlike zarrinac.com's 12-month wildcard). Issued files are kept out of git, next to
+year, like zarrinac.com's wildcard). Issued files are kept out of git, next to
 zarrinac's, in `IT-Hisense\zarrinac-website-related-files\znci.ir-certificate\`.
 
 Apache wants one concatenated chain in `SSLCertificateFile`, leaf first and the root

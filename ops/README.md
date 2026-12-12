@@ -186,26 +186,76 @@ live **outside git** under `/etc/ssl/zarrinac/`:
 | `/etc/ssl/zarrinac/fullchain.crt` | `644 root:root` | `SSLCertificateFile`    |
 | `/etc/ssl/zarrinac/zarrinac.key`  | `600 root:root` | `SSLCertificateKeyFile` |
 
-`fullchain.crt` is the **leaf + both intermediates** concatenated, in order
-(`*.zarrinac.com` → `Certum DV TLS G2 R39 CA` → `Certum Trusted Root CA`); the self-signed
-root is omitted (clients have it). The cert is a **Certum wildcard** (SAN `*.zarrinac.com` +
-`zarrinac.com`) — **NOT** Let's Encrypt, so **renewal is manual**.
+`fullchain.crt` is three certificates, in order: `*.zarrinac.com` →
+`Certum DV TLS G2 R39 CA` → `Certum Trusted Root CA` **cross-signed by
+`Certum Trusted Network CA`**. The self-signed root is omitted. The cert is a **Certum
+wildcard** (SAN `*.zarrinac.com` + `zarrinac.com`) — **NOT** Let's Encrypt, so **renewal is
+manual**, and each issue lasts only about six months. The certificate installed on 2026-06-17
+expires 2026-12-16; its reissue runs to 2027-05-31.
 
-**Renewal** (current cert valid until **2026-12-16**): obtain the new Certum bundle, then
-rebuild + reinstall:
+**The wildcard is also used by other company hosts that this repo does not manage.** Renewing
+it here is not enough; find them all with the scan in step 6.
 
-```bash
-# locally: assemble fullchain (leaf first, root omitted)
-cat <leaf>.crt <DV-TLS-G2-R39>.cer <Trusted-Root-CA>.cer > fullchain.crt
-openssl verify -CAfile <ca-bundle> <leaf>.crt          # expect: OK
-# verify key matches cert (hashes must match):
-openssl x509 -in <leaf>.crt -noout -pubkey | openssl md5
-openssl pkey -in <key> -pubout            | openssl md5
-# upload + install (key stays 600 root:root), then:
-sudo apache2ctl configtest && sudo systemctl reload apache2
-# verify: curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' \
-#   --resolve zarrinac.com:443:127.0.0.1 https://zarrinac.com/fa     # 200 verify=0
-```
+**Renewal**
+
+1. **Get the private key together with the certificate.** A reissue can use a new key. Without
+   the key that made the CSR, the certificate cannot be installed. The two hashes must match:
+
+   ```bash
+   openssl x509 -in certum_certificate.crt -noout -pubkey | openssl sha256
+   openssl pkey -in <new.key> -pubout                     | openssl sha256
+   ```
+
+2. **Build the chain** (on the PC). The downloaded bundle may ship the _self-signed_ Trusted
+   Root CA. Do not use that one as the third block: take the cross-signed block from the live
+   `fullchain.crt` (its issuer is `Certum Trusted Network CA`).
+
+   ```bash
+   cat certum_certificate.pem Intermediate_CA2.cer <cross-signed-root>.cer > fullchain.crt
+   openssl verify -CAfile <Certum-Trusted-Network-CA>.cer -untrusted fullchain.crt fullchain.crt   # OK
+   ```
+
+3. **Back up on the server:**
+
+   ```bash
+   sudo cp -a /etc/ssl/zarrinac /etc/ssl/zarrinac.bak-$(date +%Y%m%d)
+   ```
+
+4. **Install and reload.** Copy `fullchain.crt` and the key to `~/cert-new/` on the server
+   (`chmod 700 ~/cert-new`), then:
+
+   ```bash
+   sudo install -m 644 -o root -g root ~/cert-new/fullchain.crt /etc/ssl/zarrinac/fullchain.crt
+   sudo install -m 600 -o root -g root ~/cert-new/zarrinac.key  /etc/ssl/zarrinac/zarrinac.key
+   sudo apache2ctl configtest && sudo systemctl reload apache2
+   rm -rf ~/cert-new
+   ```
+
+   Rollback: copy both files back from the backup folder and reload.
+
+5. **Verify** the new expiry date and the chain (on the server):
+
+   ```bash
+   echo | openssl s_client -connect 127.0.0.1:443 -servername zarrinac.com 2>/dev/null \
+     | openssl x509 -noout -enddate -serial
+   curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' \
+     --resolve zarrinac.com:443:127.0.0.1 https://zarrinac.com/fa      # 200 verify=0
+   ```
+
+6. **Find every other host still serving the old certificate** (run from a server on the LAN;
+   set the subnet and the old serial):
+
+   ```bash
+   for p in 443 8443 465 993; do
+     for i in $(seq 1 254); do
+       ( ip=<subnet>.$i
+         timeout 2 bash -c "</dev/tcp/$ip/$p" 2>/dev/null || exit 0
+         echo | timeout 6 openssl s_client -connect $ip:$p -servername zarrinac.com 2>/dev/null \
+           | openssl x509 -noout -serial 2>/dev/null | grep -q '<OLD_SERIAL>' && echo "$ip:$p" ) &
+     done
+     wait
+   done
+   ```
 
 Public reachability also needs DNS A-records for `zarrinac.com` + `www` pointing at the host
 and port `443` open through any firewall.
